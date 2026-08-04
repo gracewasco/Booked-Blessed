@@ -620,7 +620,7 @@ function Welcome({ onSave }) {
     <div className={`bb-scene ${entering ? "is-entering" : ""}`}>
       <div className="bb-art">
         <img
-          src={ENTRANCE_IMG}
+          src={entranceImg}
           alt="Grand hall staircase at dusk"
           className="bb-photo"
         />
