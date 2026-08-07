@@ -42,10 +42,12 @@ const BLANK_CLUB = {
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 async function searchBooksOnline(query) {
+  const apiKey = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY;
+  const keyParam = apiKey ? `&key=${apiKey}` : "";
   const res = await fetch(
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(
       query
-    )}&maxResults=8`
+    )}&maxResults=8${keyParam}`
   );
   if (!res.ok) throw new Error("search request failed");
   const data = await res.json();
