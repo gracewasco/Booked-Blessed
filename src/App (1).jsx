@@ -34,6 +34,7 @@ const BLANK_CLUB = {
   poll: null,
   avatarColors: {},
   discussion: [],
+  bibleStudy: { date: "2026-08-09", time: "1:00 PM", intervalWeeks: 2 },
 };
 
 /* ---------- helpers ---------- */
@@ -61,7 +62,6 @@ async function searchBooksOnline(query) {
     })
     .filter((b) => b.title && b.author);
 }
-
 
 const hue = (str) => {
   let h = 0;
@@ -290,6 +290,12 @@ export default function BookedAndBlessed() {
       return d;
     }, "Meeting details saved");
 
+  const setBibleStudy = (updates) =>
+    mutate((d) => {
+      d.bibleStudy = { ...(d.bibleStudy || {}), ...updates };
+      return d;
+    }, "Bible study schedule saved");
+
   const saveSpin = (genre) =>
     mutate((d) => {
       d.lastSpin = { genre, who: me, ts: Date.now() };
@@ -481,6 +487,7 @@ export default function BookedAndBlessed() {
             members={members}
             onOpen={setOpenBook}
             onSetMeeting={setMeeting}
+            onSetBibleStudy={setBibleStudy}
             onGoShelves={() => {
               setShelfTarget("Reading");
               setTab("shelves");
@@ -664,7 +671,7 @@ function Welcome({ onSave }) {
    HOME
    ============================================================ */
 
-function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onGoShelves, onGoDiscuss, onAdd }) {
+function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onSetBibleStudy, onGoShelves, onGoDiscuss, onAdd }) {
   const progressFor = (name) => {
     if (!currentBook) return 0;
     const e = club.entries?.[name]?.[currentBook.id];
@@ -716,7 +723,9 @@ function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onGoShelve
         )}
       </section>
 
-      <MeetingCard meeting={club.meeting} onSave={onSetMeeting} />
+      <MeetingCard meeting={club.meeting} bibleStudy={club.bibleStudy} onSave={onSetMeeting} />
+
+      <BibleStudyCard bibleStudy={club.bibleStudy} onSave={onSetBibleStudy} />
 
       <section className="wr-card">
         <div className="wr-eyebrow">Discussion</div>
@@ -819,7 +828,7 @@ function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onGoShelve
    MEETING CARD
    ============================================================ */
 
-function MeetingCard({ meeting, onSave }) {
+function MeetingCard({ meeting, bibleStudy, onSave }) {
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(meeting.date || "");
   const [time, setTime] = useState(meeting.time || "");
@@ -936,7 +945,7 @@ function MeetingCard({ meeting, onSave }) {
             </div>
           )}
 
-          <MonthCalendar meetingDate={parsed} />
+          <MonthCalendar meetingDate={parsed} bibleStudy={bibleStudy} />
 
           {parsed && (
             <div className="wr-countdown">
@@ -966,7 +975,110 @@ function MeetingCard({ meeting, onSave }) {
   );
 }
 
-function MonthCalendar({ meetingDate }) {
+function BibleStudyCard({ bibleStudy, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [date, setDate] = useState(bibleStudy?.date || "");
+  const [time, setTime] = useState(bibleStudy?.time || "1:00 PM");
+
+  useEffect(() => {
+    setDate(bibleStudy?.date || "");
+    setTime(bibleStudy?.time || "1:00 PM");
+  }, [bibleStudy?.date, bibleStudy?.time]);
+
+  const anchor = useMemo(() => {
+    if (!bibleStudy?.date) return null;
+    const d = new Date(`${bibleStudy.date}T00:00:00`);
+    return isNaN(d.getTime()) ? null : d;
+  }, [bibleStudy?.date]);
+
+  const intervalDays = (bibleStudy?.intervalWeeks || 2) * 7;
+
+  const nextOccurrence = useMemo(() => {
+    if (!anchor) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (anchor >= today) return anchor;
+    const diffDays = Math.round((today - anchor) / 86400000);
+    const cyclesPassed = Math.ceil(diffDays / intervalDays);
+    const next = new Date(anchor);
+    next.setDate(next.getDate() + cyclesPassed * intervalDays);
+    return next;
+  }, [anchor, intervalDays]);
+
+  const nextLabel = nextOccurrence
+    ? nextOccurrence.toLocaleDateString(undefined, {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      })
+    : null;
+
+  const submit = () => {
+    if (!date) return;
+    onSave({ date, time: time.trim() || "1:00 PM", intervalWeeks: 2 });
+    setEditing(false);
+  };
+
+  return (
+    <section className="wr-card wr-bible-card">
+      <div className="wr-eyebrow">Bible study · every other Sunday</div>
+
+      {editing ? (
+        <div className="wr-meeting-edit">
+          <label className="wr-label" htmlFor="bible-date">
+            Start date
+          </label>
+          <input
+            id="bible-date"
+            type="date"
+            className="wr-input"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <label className="wr-label" htmlFor="bible-time">
+            Time
+          </label>
+          <input
+            id="bible-time"
+            className="wr-input"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            placeholder="1:00 PM"
+          />
+          <div className="wr-row">
+            <button className="wr-btn wr-btn-gold wr-btn-sm" onClick={submit}>
+              Save
+            </button>
+            <button
+              className="wr-btn wr-btn-ghost wr-btn-sm"
+              onClick={() => setEditing(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {nextLabel ? (
+            <div className="wr-meeting-headline">
+              Next: {nextLabel} at {time}
+            </div>
+          ) : (
+            <div className="wr-empty-line">No Bible study schedule set.</div>
+          )}
+          <button
+            className="wr-btn wr-btn-ghost wr-btn-sm"
+            onClick={() => setEditing(true)}
+          >
+            {nextLabel ? "Change schedule" : "Set schedule"}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function MonthCalendar({ meetingDate, bibleStudy }) {
   const now = useMemo(() => new Date(), []);
   const todayY = now.getFullYear();
   const todayM = now.getMonth();
@@ -994,6 +1106,25 @@ function MonthCalendar({ meetingDate }) {
     viewY === meetingDate.getFullYear() &&
     viewM === meetingDate.getMonth() &&
     d === meetingDate.getDate();
+
+  // Bible study recurs every N weeks from an anchor date. A day qualifies if
+  // it's on/after the anchor and the gap in days is an exact multiple of the
+  // interval (in weeks).
+  const bibleAnchor = useMemo(() => {
+    if (!bibleStudy?.date) return null;
+    const d = new Date(`${bibleStudy.date}T00:00:00`);
+    return isNaN(d.getTime()) ? null : d;
+  }, [bibleStudy?.date]);
+  const bibleIntervalDays = (bibleStudy?.intervalWeeks || 2) * 7;
+
+  const isBibleStudy = (d) => {
+    if (!bibleAnchor || !d) return false;
+    const candidate = new Date(viewY, viewM, d);
+    const diffDays = Math.round(
+      (candidate.getTime() - bibleAnchor.getTime()) / 86400000
+    );
+    return diffDays >= 0 && diffDays % bibleIntervalDays === 0;
+  };
 
   // Which day index (0-based within the grid, incl. lead-in blanks) today
   // and the meeting date fall on, if either is visible in this month.
@@ -1044,13 +1175,21 @@ function MonthCalendar({ meetingDate }) {
             <span
               className={`wr-monthcal-day ${
                 d && isMeeting(d) ? "is-meeting" : ""
-              } ${d && isToday(d) ? "is-today" : ""}`}
+              } ${d && isToday(d) ? "is-today" : ""} ${
+                d && isBibleStudy(d) ? "is-bible-study" : ""
+              }`}
             >
               {d || ""}
             </span>
           </span>
         ))}
       </div>
+      {bibleStudy?.date && (
+        <div className="wr-monthcal-legend">
+          <span className="wr-legend-dot wr-legend-dot-bible" />
+          Bible study
+        </div>
+      )}
     </div>
   );
 }
@@ -2743,11 +2882,29 @@ function Styles() {
       border: 1px solid var(--gold); opacity: 1;
       background: #14100E;
     }
+    .wr-monthcal-day.is-bible-study {
+      background: #0D3B3E; color: var(--parchment); font-weight: 700; opacity: 1;
+      text-shadow: none;
+    }
     .wr-monthcal-day.is-meeting {
       background: var(--gold); color: #2A1B0A; font-weight: 700; opacity: 1;
       text-shadow: none;
     }
     .wr-monthcal-day.is-meeting.is-today { border: 1px solid var(--parchment); }
+    .wr-monthcal-day.is-meeting.is-bible-study {
+      background: #0D3B3E; color: var(--parchment);
+      box-shadow: 0 0 0 2px var(--gold);
+    }
+    .wr-monthcal-legend {
+      display: flex; align-items: center; gap: 6px; justify-content: center;
+      margin-top: 10px; font-size: 12px; color: var(--muted);
+      text-shadow: 0 1px 3px rgba(0,0,0,.9);
+    }
+    .wr-legend-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex: none;
+    }
+    .wr-legend-dot-bible { background: #0D3B3E; }
+
 
     .wr-meeting-headline {
       font-family: 'Cinzel', serif; font-size: 15px; letter-spacing: .02em;
