@@ -353,6 +353,21 @@ export default function BookedAndBlessed() {
       return d;
     }, "Avatar color updated");
 
+  const removeMember = (name) =>
+    mutate((d) => {
+      delete d.entries[name];
+      if (d.avatarColors) delete d.avatarColors[name];
+      if (d.poll?.votes) delete d.poll.votes[name];
+      logActivity(d, `${name} left the club`);
+      return d;
+    }, `${name} removed`);
+
+  const leaveClub = async () => {
+    await removeMember(me);
+    saveMeLocal("");
+    setMe(null);
+  };
+
   const addDiscussionPoint = (text, bookId) => {
     const clean = text.trim();
     if (!clean) return;
@@ -544,6 +559,8 @@ export default function BookedAndBlessed() {
             onPick={pickClubBook}
             onOpen={setOpenBook}
             onSetAvatarColor={setAvatarColor}
+            onRemoveMember={removeMember}
+            onLeaveClub={leaveClub}
           />
         )}
       </main>
@@ -1863,9 +1880,10 @@ function Discuss({ club, me, onAddPoint, onAddReply, onRemovePoint, onOpenBook }
   );
 }
 
-function ClubTab({ club, members, me, currentBook, onPick, onOpen, onSetAvatarColor }) {
+function ClubTab({ club, members, me, currentBook, onPick, onOpen, onSetAvatarColor, onRemoveMember, onLeaveClub }) {
   const [picking, setPicking] = useState(false);
   const [pickingColor, setPickingColor] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(null);
 
   const statsFor = (name) => {
     const e = club.entries?.[name] || {};
@@ -1972,6 +1990,33 @@ function ClubTab({ club, members, me, currentBook, onPick, onOpen, onSetAvatarCo
                         />
                       ))}
                     </div>
+                  )}
+                  {confirmRemove === name ? (
+                    <div className="wr-row wr-member-confirm">
+                      <button
+                        className="wr-btn wr-btn-danger wr-btn-sm"
+                        onClick={() => {
+                          if (isMe) onLeaveClub();
+                          else onRemoveMember(name);
+                          setConfirmRemove(null);
+                        }}
+                      >
+                        {isMe ? "Confirm leave" : "Confirm remove"}
+                      </button>
+                      <button
+                        className="wr-btn wr-btn-ghost wr-btn-sm"
+                        onClick={() => setConfirmRemove(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="wr-member-leave"
+                      onClick={() => setConfirmRemove(name)}
+                    >
+                      {isMe ? "Leave the club" : "Remove"}
+                    </button>
                   )}
                 </div>
               </li>
@@ -2987,6 +3032,13 @@ function Styles() {
       border: 2px solid transparent; cursor: pointer;
     }
     .wr-swatch.is-on { border-color: var(--parchment); }
+    .wr-member-leave {
+      background: none; border: none; cursor: pointer; padding: 0;
+      color: var(--muted); font-size: 12px; text-decoration: underline;
+      margin-top: 8px;
+    }
+    .wr-member-leave:hover { color: #E58A8A; }
+    .wr-member-confirm { margin-top: 8px; }
 
     .wr-rank { list-style: none; padding: 0; margin: 0; counter-reset: r; }
     .wr-rank-row {
