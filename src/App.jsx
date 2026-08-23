@@ -43,7 +43,6 @@ const BLANK_CLUB = {
   avatarColors: {},
   discussion: [],
   bibleStudy: { date: "2026-08-09", time: "1:00 PM", intervalWeeks: 2 },
-  biblePlan: {},
 };
 
 /* ---------- helpers ---------- */
@@ -321,13 +320,6 @@ export default function BookedAndBlessed() {
       return d;
     }, "Bible study schedule saved");
 
-  const setBibleReading = (dateKey, text) =>
-    mutate((d) => {
-      d.biblePlan = { ...(d.biblePlan || {}) };
-      if (text.trim()) d.biblePlan[dateKey] = text.trim();
-      else delete d.biblePlan[dateKey];
-      return d;
-    }, "Reading plan saved");
 
   const saveSpin = (genre) =>
     mutate((d) => {
@@ -536,7 +528,6 @@ export default function BookedAndBlessed() {
             onOpen={setOpenBook}
             onSetMeeting={setMeeting}
             onSetBibleStudy={setBibleStudy}
-            onSetBibleReading={setBibleReading}
             onGoShelves={() => {
               setShelfTarget("Reading");
               setTab("shelves");
@@ -722,7 +713,7 @@ function Welcome({ onSave }) {
    HOME
    ============================================================ */
 
-function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onSetBibleStudy, onSetBibleReading, onGoShelves, onGoDiscuss, onAdd }) {
+function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onSetBibleStudy, onGoShelves, onGoDiscuss, onAdd }) {
   const progressFor = (name) => {
     if (!currentBook) return 0;
     const e = club.entries?.[name]?.[currentBook.id];
@@ -808,8 +799,6 @@ function Home({ club, me, currentBook, members, onOpen, onSetMeeting, onSetBible
       <MeetingCard meeting={club.meeting} bibleStudy={club.bibleStudy} onSave={onSetMeeting} />
 
       <BibleStudyCard bibleStudy={club.bibleStudy} onSave={onSetBibleStudy} />
-
-      <ReadingPlanCard biblePlan={club.biblePlan} onSave={onSetBibleReading} />
 
       {notifState !== "unsupported" && (
         <button
@@ -1176,97 +1165,6 @@ function BibleStudyCard({ bibleStudy, onSave }) {
           </button>
         </>
       )}
-    </section>
-  );
-}
-
-function ReadingPlanCard({ biblePlan, onSave }) {
-  const [editingDate, setEditingDate] = useState(null);
-  const [draft, setDraft] = useState("");
-
-  const todayKey = new Date().toISOString().slice(0, 10);
-
-  const upcoming = useMemo(() => {
-    const out = [];
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(start);
-      d.setDate(d.getDate() + i);
-      const key = d.toISOString().slice(0, 10);
-      out.push({
-        key,
-        label: d.toLocaleDateString(undefined, {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-        }),
-        reading: biblePlan?.[key] || "",
-      });
-    }
-    return out;
-  }, [biblePlan]);
-
-  const startEdit = (key, current) => {
-    setEditingDate(key);
-    setDraft(current);
-  };
-
-  const submit = () => {
-    onSave(editingDate, draft);
-    setEditingDate(null);
-    setDraft("");
-  };
-
-  return (
-    <section className="wr-card">
-      <div className="wr-eyebrow">Reading plan</div>
-      <p className="wr-muted wr-reading-plan-hint">
-        Set what to read each day — anyone who's enabled notifications gets a
-        reminder that morning.
-      </p>
-      <ul className="wr-reading-plan-list">
-        {upcoming.map((d) => (
-          <li key={d.key} className="wr-reading-plan-row">
-            <div className="wr-reading-plan-date">
-              {d.label}
-              {d.key === todayKey ? " · today" : ""}
-            </div>
-            {editingDate === d.key ? (
-              <div className="wr-reading-plan-edit">
-                <input
-                  className="wr-input"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && submit()}
-                  placeholder="e.g. Psalm 23, John 1:1-18"
-                  autoFocus
-                />
-                <div className="wr-row">
-                  <button className="wr-btn wr-btn-gold wr-btn-sm" onClick={submit}>
-                    Save
-                  </button>
-                  <button
-                    className="wr-btn wr-btn-ghost wr-btn-sm"
-                    onClick={() => setEditingDate(null)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                className="wr-reading-plan-value"
-                onClick={() => startEdit(d.key, d.reading)}
-              >
-                {d.reading || (
-                  <span className="wr-muted">Tap to add a reading</span>
-                )}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
@@ -3216,22 +3114,6 @@ function Styles() {
 
     .wr-notif-toggle { margin-bottom: 16px; }
     .wr-notif-hint { margin: 0 0 16px; font-size: 13px; }
-    .wr-reading-plan-hint { margin: 0 0 12px; font-size: 13px; }
-    .wr-reading-plan-list { list-style: none; padding: 0; margin: 0; }
-    .wr-reading-plan-row {
-      padding: 8px 0; border-bottom: 1px solid rgba(201,162,39,.12);
-    }
-    .wr-reading-plan-row:last-child { border-bottom: none; }
-    .wr-reading-plan-date {
-      font-family: 'Cinzel', serif; font-size: 11px; letter-spacing: .06em;
-      text-transform: uppercase; color: var(--gold); margin-bottom: 4px;
-    }
-    .wr-reading-plan-value {
-      width: 100%; text-align: left; background: none; border: none;
-      cursor: pointer; padding: 0; color: var(--parchment); font-size: 16px;
-      font-family: 'Cormorant Garamond', serif;
-    }
-    .wr-reading-plan-edit .wr-input { margin-bottom: 8px; }
 
     .wr-rank { list-style: none; padding: 0; margin: 0; counter-reset: r; }
     .wr-rank-row {
